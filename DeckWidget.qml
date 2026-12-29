@@ -1,0 +1,352 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import qs.sdk
+import "DeckUtil.js" as Util
+
+Widget {
+    id: root
+
+    minWidth: variant === "compact" ? 240 : 280
+    minHeight: variant === "compact" ? 110 : 190
+    maxWidth: 900
+    maxHeight: 680
+
+    readonly property var svc: (!previewMode && plugin && plugin.main && plugin.main.deckService) ? plugin.main.deckService : null
+    readonly property var theme: plugin ? plugin.theme : null
+    readonly property bool isCompact: variant === "compact"
+    function s(v) { return plugin ? plugin.s(v) : v; }
+    function t(k, fb) { return plugin ? plugin.t(k, fb) : fb; }
+
+    property bool _subscribed: false
+    readonly property var sampleWindows: previewMode ? Util.previewSampleWindows() : []
+    readonly property var windows: previewMode ? sampleWindows : (svc ? svc.windows : [])
+    readonly property var focused: {
+        if (previewMode) return sampleWindows.length > 0 ? sampleWindows[0] : null;
+        return svc ? svc.focusedWindow : null;
+    }
+    readonly property int activeWsId: previewMode ? 1 : (svc ? svc.activeWorkspaceId : 1)
+    readonly property var workspaces: Util.collectWorkspaces(windows, activeWsId)
+
+    function _syncSubscription() {
+        let want = !previewMode && visible && !!svc;
+        if (want && !_subscribed) {
+            _subscribed = true;
+            svc.subscribe();
+        } else if (!want && _subscribed) {
+            _subscribed = false;
+            if (svc) svc.unsubscribe();
+        }
+    }
+
+    onVisibleChanged: _syncSubscription()
+    onPreviewModeChanged: _syncSubscription()
+    onSvcChanged: _syncSubscription()
+    Component.onCompleted: _syncSubscription()
+    Component.onDestruction: {
+        if (_subscribed && svc) svc.unsubscribe();
+        _subscribed = false;
+    }
+
+    PluginCard {
+        anchors.fill: parent
+        baseColor: root.theme ? Qt.alpha(root.theme.base, 0.85) : "#1e1e2e"
+
+        // --- Compact Active Window HUD variant ---
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: root.s(12)
+            spacing: root.s(8)
+            visible: root.isCompact
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.s(10)
+
+                Rectangle {
+                    Layout.preferredWidth: root.s(38)
+                    Layout.preferredHeight: root.s(38)
+                    radius: root.s(10)
+                    color: root.theme ? Qt.alpha(root.theme.mauve, 0.22) : "#313244"
+
+                    PluginIcon {
+                        anchors.centerIn: parent
+                        text: root.focused ? root.focused.icon : "󱂬"
+                        font.pixelSize: root.s(19)
+                        color: root.theme ? root.theme.mauve : "#cba6f7"
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: root.s(2)
+
+                    PluginText {
+                        Layout.fillWidth: true
+                        text: root.focused ? root.focused.title : root.t("bar_desktop", "Desktop")
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pixelSize: root.s(13)
+                        font.weight: Font.Bold
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: root.s(6)
+
+                        PluginText {
+                            text: root.focused ? root.focused.shortApp : root.t("no_windows", "No open windows")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: root.s(110)
+                            font.pixelSize: root.s(10.5)
+                            color: root.theme ? root.theme.subtext0 : "#a6adc8"
+                        }
+
+                        PluginText {
+                            text: "· " + root.t("ws_short", "WS") + " " + root.activeWsId
+                            textFormat: Text.PlainText
+                            font.pixelSize: root.s(10.5)
+                            font.weight: Font.DemiBold
+                            color: root.theme ? root.theme.mauve : "#cba6f7"
+                        }
+
+                        PluginText {
+                            visible: !!root.focused && root.focused.rssKiB > 0
+                            text: "· " + Util.formatMemory(root.focused ? root.focused.rssKiB : 0)
+                            textFormat: Text.PlainText
+                            font.pixelSize: root.s(10.5)
+                            color: root.theme ? root.theme.blue : "#89b4fa"
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.s(6)
+
+                PluginText {
+                    visible: !!root.focused && root.focused.w > 0
+                    text: root.focused ? (root.focused.w + "×" + root.focused.h) : ""
+                    textFormat: Text.PlainText
+                    font.pixelSize: root.s(10)
+                    color: root.theme ? root.theme.subtext0 : "#a6adc8"
+                }
+
+                PluginText {
+                    visible: !!root.focused && root.focused.xwayland
+                    text: "X11"
+                    textFormat: Text.PlainText
+                    font.pixelSize: root.s(9.5)
+                    font.weight: Font.Bold
+                    color: root.theme ? root.theme.peach : "#fab387"
+                }
+
+                Item { Layout.fillWidth: true }
+
+                PluginIconButton {
+                    visible: !root.previewMode && !!root.svc && root.svc.richControlsAvailable && !!root.focused
+                    size: root.s(26)
+                    iconFontSize: root.s(13)
+                    icon: "󰹙"
+                    onClicked: if (root.svc && root.focused) root.svc.toggleFloating(root.focused)
+                }
+
+                PluginIconButton {
+                    visible: !root.previewMode && !!root.svc && root.svc.richControlsAvailable && !!root.focused
+                    size: root.s(26)
+                    iconFontSize: root.s(13)
+                    icon: "󰊓"
+                    onClicked: if (root.svc && root.focused) root.svc.toggleFullscreen(root.focused)
+                }
+
+                PluginButton {
+                    implicitHeight: root.s(26)
+                    horizontalPadding: root.s(10)
+                    textFontSize: root.s(10.5)
+                    icon: "󱂬"
+                    text: String(root.windows.length)
+                    onClicked: {
+                        if (!root.previewMode && root.plugin && root.plugin.main) {
+                            root.plugin.main.toggleDeck(null);
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Full Mission Control desktop widget variant ---
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: root.s(12)
+            spacing: root.s(8)
+            visible: !root.isCompact
+
+            // Header
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: root.s(6)
+
+                PluginIcon {
+                    text: "󱂬"
+                    font.pixelSize: root.s(15)
+                    color: root.theme ? root.theme.mauve : "#cba6f7"
+                }
+
+                PluginText {
+                    text: root.t("name", "Window Deck")
+                    textFormat: Text.PlainText
+                    font.pixelSize: root.s(13)
+                    font.weight: Font.Bold
+                }
+
+                Item { Layout.fillWidth: true }
+
+                // Workspace switcher pills
+                Row {
+                    spacing: root.s(4)
+
+                    Repeater {
+                        model: root.workspaces.slice(0, 5)
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool isActive: modelData.id === root.activeWsId
+                            height: root.s(20)
+                            width: wLbl.implicitWidth + root.s(10)
+                            radius: root.s(6)
+                            color: isActive
+                                ? (root.theme ? root.theme.mauve : "#cba6f7")
+                                : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244")
+
+                            PluginText {
+                                id: wLbl
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                textFormat: Text.PlainText
+                                font.pixelSize: root.s(10)
+                                font.weight: Font.Bold
+                                color: isActive
+                                    ? (root.theme ? root.theme.crust : "#11111b")
+                                    : (root.theme ? root.theme.text : "#cdd6f4")
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.previewMode
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.svc) root.svc.focusWorkspace(modelData.id)
+                            }
+                        }
+                    }
+                }
+
+                PluginIconButton {
+                    size: root.s(22)
+                    iconFontSize: root.s(12)
+                    icon: "󰏌"
+                    onClicked: {
+                        if (!root.previewMode && root.plugin && root.plugin.main) {
+                            root.plugin.main.toggleDeck(null);
+                        }
+                    }
+                }
+            }
+
+            // Live Mini-Map
+            MiniMapCanvas {
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.s(84)
+                plugin: root.plugin
+                windows: root.windows
+                workspaceId: root.activeWsId
+                selectedId: root.focused ? root.focused.id : ""
+                interactive: !root.previewMode
+                onWindowSelected: function(id) {
+                    if (!root.svc) return;
+                    let target = root.windows.find(w => w.id === id);
+                    if (target) root.svc.focusWindow(target);
+                }
+                onWindowActivated: function(id) {
+                    if (!root.svc) return;
+                    let target = root.windows.find(w => w.id === id);
+                    if (target) root.svc.focusWindow(target);
+                }
+            }
+
+            // Quick window rows
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: root.s(4)
+
+                Repeater {
+                    model: root.windows.slice(0, 4)
+
+                    delegate: Rectangle {
+                        id: wRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.s(26)
+                        radius: root.s(6)
+                        color: modelData.focused
+                            ? (root.theme ? Qt.alpha(root.theme.mauve, 0.2) : "#313244")
+                            : (rowHover.hovered
+                                ? (root.theme ? Qt.alpha(root.theme.surface1, 0.85) : "#313244")
+                                : (root.theme ? Qt.alpha(root.theme.surface1, 0.45) : "#242436"))
+
+                        HoverHandler { id: rowHover }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !root.previewMode
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: if (root.svc) root.svc.focusWindow(wRow.modelData)
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: root.s(8)
+                            anchors.rightMargin: root.s(6)
+                            spacing: root.s(6)
+
+                            PluginIcon {
+                                text: wRow.modelData.icon
+                                font.pixelSize: root.s(12)
+                                color: (root.theme && wRow.modelData.focused) ? root.theme.mauve : (root.theme ? root.theme.text : "#cdd6f4")
+                            }
+
+                            PluginText {
+                                Layout.fillWidth: true
+                                text: wRow.modelData.title
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.pixelSize: root.s(11)
+                                font.weight: wRow.modelData.focused ? Font.DemiBold : Font.Normal
+                            }
+
+                            PluginText {
+                                visible: wRow.modelData.rssKiB > 0
+                                text: Util.formatMemory(wRow.modelData.rssKiB)
+                                textFormat: Text.PlainText
+                                font.pixelSize: root.s(9.5)
+                                color: root.theme ? root.theme.blue : "#89b4fa"
+                            }
+
+                            PluginText {
+                                text: wRow.modelData.workspaceLabel
+                                textFormat: Text.PlainText
+                                font.pixelSize: root.s(9.5)
+                                color: root.theme ? root.theme.subtext0 : "#a6adc8"
+                            }
+                        }
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
+            }
+        }
+    }
+}

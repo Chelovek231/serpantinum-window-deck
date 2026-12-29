@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "id": "chelovek231.window-deck",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": [
+    "Chelovek231"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/Chelovek231/serpantinum-window-deck",
+  "tags": [
+    "windows",
+    "compositor",
+    "workspace",
+    "productivity",
+    "hyprland"
+  ],
+  "serpantinum": ">=2.8.0",
+  "api": 1,
+  "icon": "󱂬",
+  "i18n": "i18n",
+  "permissions": [
+    "compositor",
+    "exec"
+  ],
+  "programs": [
+    {
+      "name": "hyprctl",
+      "optional": true
+    },
+    {
+      "name": "niri",
+      "optional": true
+    },
+    {
+      "name": "swaymsg",
+      "optional": true
+    },
+    {
+      "name": "ps",
+      "optional": true
+    }
+  ],
+  "main": "Main.qml",
+  "contributes": {
+    "barModules": [
+      {
+        "id": "deck",
+        "name": "@name",
+        "icon": "󱂬",
+        "face": "BarDeck.qml"
+      }
+    ],
+    "popups": [
+      {
+        "id": "deck",
+        "file": "DeckPopup.qml",
+        "width": 740,
+        "height": 600
+      }
+    ],
+    "widgets": [
+      {
+        "id": "deck",
+        "name": "@widget_name",
+        "icon": "󱂬",
+        "category": "system",
+        "defaultWidth": 360,
+        "defaultHeight": 250,
+        "defaultVariant": "full",
+        "variants": {
+          "full": {
+            "label": "@variant_full",
+            "icon": "󱂬",
+            "file": "DeckWidget.qml"
+          },
+          "compact": {
+            "label": "@variant_compact",
+            "icon": "󰖯",
+            "file": "DeckWidget.qml"
+          }
+        }
+      }
+    ],
+    "settings": [
+      {
+        "key": "closeOnFocus",
+        "type": "switch",
+        "label": "@setting_close_on_focus",
+        "description": "@setting_close_on_focus_desc",
+        "default": true
+      },
+      {
+        "key": "showMetrics",
+        "type": "switch",
+        "label": "@setting_show_metrics",
+        "description": "@setting_show_metrics_desc",
+        "default": true
+      },
+      {
+        "key": "refreshMs",
+        "type": "number",
+        "label": "@setting_refresh_ms",
+        "description": "@setting_refresh_ms_desc",
+        "default": 1500,
+        "min": 500,
+        "max": 5000,
+        "step": 250,
+        "suffix": "ms"
+      },
+      {
+        "key": "showBarTitle",
+        "type": "switch",
+        "label": "@setting_show_bar_title",
+        "description": "@setting_show_bar_title_desc",
+        "default": true
+      }
+    ]
+  }
+}
