@@ -63,12 +63,14 @@ BarFace {
     }
 
     onClicked: {
-        if (!isPreview) tapBounceAnim.restart();
+        if (root.isPreview) return;
+        tapBounceAnim.restart();
         root.togglePopup("deck");
     }
 
     onMiddleClicked: {
-        if (!isPreview) tapBounceAnim.restart();
+        if (root.isPreview) return;
+        tapBounceAnim.restart();
         if (svc && focused && svc.richControlsAvailable) {
             svc.toggleFloating(focused);
         } else {
@@ -77,8 +79,8 @@ BarFace {
     }
 
     onScrolled: function(delta) {
-        if (!svc || !hasComp) return;
-        if (!isPreview) iconPopAnim.restart();
+        if (root.isPreview || !svc || !hasComp) return;
+        iconPopAnim.restart();
         if (delta > 0) svc.cycleWorkspace(-1);
         else if (delta < 0) svc.cycleWorkspace(1);
     }
@@ -131,7 +133,7 @@ BarFace {
                 Layout.preferredWidth: countRow.implicitWidth + root.s(10)
                 radius: Layout.preferredHeight / 2
                 color: (root.plugin && root.plugin.theme)
-                    ? Qt.alpha(barHover.hovered ? root.plugin.theme.surface2 : root.plugin.theme.surface1, barHover.hovered ? 0.95 : 0.85)
+                    ? (barHover.hovered ? root.plugin.theme.surface2 : root.plugin.theme.surface1)
                     : "#45475a"
 
                 Behavior on color { ColorAnimation { duration: 160 } }

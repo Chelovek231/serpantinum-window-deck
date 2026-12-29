@@ -57,7 +57,7 @@
         "id": "deck",
         "file": "DeckPopup.qml",
         "width": 740,
-        "height": 600
+        "height": 640
       }
     ],
     "widgets": [

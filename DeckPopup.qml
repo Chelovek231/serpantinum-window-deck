@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import qs.sdk
 import "DeckUtil.js" as Util
 
@@ -277,7 +276,9 @@ Popup {
             _lastInspectedId = selectedWindow ? selectedWindow.id : "";
             _resetIntroStages();
             introAnim.restart();
-            searchInput.forceActiveFocus();
+            Qt.callLater(function() {
+                if (root.shown && searchInput) searchInput.forceInputFocus();
+            });
         } else {
             _stopTransientAnims();
             mapAnimEnableTimer.stop();
@@ -418,9 +419,7 @@ Popup {
     Rectangle {
         anchors.fill: parent
         radius: root.theme ? root.theme.borderRadius : 12
-        color: root.theme ? Qt.alpha(root.theme.base, Math.max(0.94, root.theme.elementOpacity !== undefined ? root.theme.elementOpacity : 0.96)) : "#1e1e2e"
-        border.width: 1
-        border.color: root.theme ? Qt.alpha(root.theme.surface2, 0.75) : "#45475a"
+        color: root.theme ? root.theme.base : "#1e1e2e"
     }
 
     // Permission-missing empty state
@@ -478,7 +477,7 @@ Popup {
                 height: root.s(22)
                 width: countText.implicitWidth + root.s(14)
                 radius: height / 2
-                color: root.theme ? Qt.alpha(root.theme.surface1, 0.8) : "#313244"
+                color: root.theme ? root.theme.surface1 : "#313244"
 
                 Behavior on width { enabled: root.shown; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
@@ -500,7 +499,7 @@ Popup {
                 height: root.s(22)
                 width: ramSummaryText.implicitWidth + root.s(14)
                 radius: height / 2
-                color: root.theme ? Qt.alpha(root.theme.blue, 0.16) : "#223344"
+                color: root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.blue, 0.18)) : "#223344"
 
                 Behavior on width { enabled: root.shown; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
@@ -594,8 +593,8 @@ Popup {
                     color: root.workspaceFilter === 0
                         ? (root.theme ? root.theme.mauve : "#cba6f7")
                         : (allHover.hovered
-                            ? (root.theme ? Qt.alpha(root.theme.surface2, 0.85) : "#45475a")
-                            : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+                            ? (root.theme ? root.theme.surface2 : "#45475a")
+                            : (root.theme ? root.theme.surface1 : "#313244"))
 
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -635,8 +634,8 @@ Popup {
                     color: root.workspaceFilter === -2
                         ? root.accentWarn
                         : (floatHover.hovered
-                            ? (root.theme ? Qt.alpha(root.theme.surface2, 0.85) : "#45475a")
-                            : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+                            ? (root.theme ? root.theme.surface2 : "#45475a")
+                            : (root.theme ? root.theme.surface1 : "#313244"))
 
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -678,17 +677,16 @@ Popup {
                         width: wsText.implicitWidth + root.s(18)
                         radius: root.theme ? root.theme.borderRadius : 8
                         scale: wsMouse.pressed ? 0.94 : (wsHover.hovered ? 1.04 : 1.0)
-                        color: activeFilter
-                            ? (root.theme ? root.theme.mauve : "#cba6f7")
-                            : (wsHover.hovered
-                                ? (root.theme ? Qt.alpha(root.theme.surface2, 0.9) : "#45475a")
-                                : (root.theme ? Qt.alpha(root.theme.surface1, isCurrentWs ? 0.95 : 0.6) : "#313244"))
-                        border.width: (!activeFilter && isCurrentWs) ? 1 : 0
-                        border.color: root.theme ? Qt.alpha(root.theme.mauve, 0.7) : "#cba6f7"
+                        color: {
+                            if (!root.theme) return activeFilter ? "#cba6f7" : "#313244";
+                            if (activeFilter) return root.theme.mauve;
+                            if (wsHover.hovered) return root.theme.surface2;
+                            if (isCurrentWs) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.22));
+                            return root.theme.surface1;
+                        }
 
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                         Behavior on color { ColorAnimation { duration: 160 } }
-                        Behavior on border.color { ColorAnimation { duration: 160 } }
 
                         HoverHandler { id: wsHover }
 
@@ -701,7 +699,9 @@ Popup {
                             font.weight: (wsPill.activeFilter || wsPill.isCurrentWs) ? Font.Bold : Font.Medium
                             color: wsPill.activeFilter
                                 ? (root.theme ? root.theme.crust : "#11111b")
-                                : (root.theme ? root.theme.text : "#cdd6f4")
+                                : (wsPill.isCurrentWs
+                                    ? (root.theme ? root.theme.mauve : "#cba6f7")
+                                    : (root.theme ? root.theme.text : "#cdd6f4"))
 
                             Behavior on color { ColorAnimation { duration: 150 } }
                         }
@@ -738,7 +738,6 @@ Popup {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: root.s(375)
-                baseColor: root.theme ? Qt.alpha(root.theme.surface0, 0.55) : "#1e1e2e"
                 clip: true
                 opacity: root.introList
                 transform: Translate {
@@ -757,8 +756,6 @@ Popup {
                     opacity: 0.45 + 0.55 * root.listSwitchProgress
                     transform: Translate { y: root.s(4) * (1.0 - root.listSwitchProgress) }
 
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
                     delegate: Rectangle {
                         id: winCard
                         required property var modelData
@@ -773,21 +770,14 @@ Popup {
                         scale: cardMouse.pressed ? 0.985 : (cardHover.hovered ? 1.008 : 1.0)
                         color: {
                             if (!root.theme) return isSelected ? "#45475a" : "#313244";
-                            if (isSelected) return Qt.alpha(root.theme.mauve, 0.22);
-                            if (cardHover.hovered) return Qt.alpha(root.theme.surface1, 0.85);
-                            return Qt.alpha(root.theme.surface1, 0.45);
-                        }
-                        border.width: isSelected ? 1.2 : (isFocused ? 1 : 0)
-                        border.color: {
-                            if (!root.theme) return "#cba6f7";
-                            if (isSelected) return Qt.alpha(root.theme.mauve, 0.85);
-                            if (isFocused) return Qt.alpha(root.theme.blue, 0.55);
-                            return "transparent";
+                            if (isSelected) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.26));
+                            if (isFocused) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.blue, cardHover.hovered ? 0.24 : 0.16));
+                            if (cardHover.hovered) return root.theme.surface2;
+                            return root.theme.surface1;
                         }
 
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                         Behavior on color { ColorAnimation { duration: 150 } }
-                        Behavior on border.color { ColorAnimation { duration: 150 } }
 
                         HoverHandler { id: cardHover }
 
@@ -813,9 +803,9 @@ Popup {
                                 scale: winCard.isSelected ? 1.06 : 1.0
                                 color: {
                                     if (!root.theme) return "#313244";
-                                    if (winCard.isFocused) return Qt.alpha(root.theme.mauve, 0.24);
-                                    if (winCard.isSelected) return Qt.alpha(root.theme.mauve, 0.16);
-                                    return Qt.alpha(root.theme.surface2, 0.55);
+                                    if (winCard.isFocused) return Qt.tint(root.theme.surface2, Qt.alpha(root.theme.mauve, 0.24));
+                                    if (winCard.isSelected) return Qt.tint(root.theme.surface2, Qt.alpha(root.theme.mauve, 0.16));
+                                    return root.theme.surface2;
                                 }
 
                                 Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
@@ -874,7 +864,7 @@ Popup {
                                         height: root.s(15)
                                         width: wsChipTxt.implicitWidth + root.s(8)
                                         radius: root.s(4)
-                                        color: root.theme ? Qt.alpha(root.theme.surface2, 0.65) : "#45475a"
+                                        color: root.theme ? root.theme.surface2 : "#45475a"
                                         PluginText {
                                             id: wsChipTxt
                                             anchors.centerIn: parent
@@ -915,9 +905,7 @@ Popup {
                                         height: root.s(15)
                                         width: xChipTxt.implicitWidth + root.s(8)
                                         radius: root.s(4)
-                                        color: Qt.alpha(root.accentWarn, 0.22)
-                                        border.width: 1
-                                        border.color: Qt.alpha(root.accentWarn, 0.5)
+                                        color: root.theme ? Qt.tint(root.theme.surface2, Qt.alpha(root.accentWarn, 0.30)) : "#453a2a"
                                         PluginText {
                                             id: xChipTxt
                                             anchors.centerIn: parent
@@ -983,6 +971,20 @@ Popup {
                     }
                 }
 
+                // Subtle borderless scroll indicator (avoids QtQuick.Controls dependency)
+                Rectangle {
+                    visible: winListView.contentHeight > winListView.height + 2
+                    anchors.right: parent.right
+                    anchors.rightMargin: root.s(2)
+                    y: root.s(6) + winListView.visibleArea.yPosition * (winListView.height)
+                    width: root.s(3)
+                    height: Math.max(root.s(20), winListView.visibleArea.heightRatio * winListView.height)
+                    radius: width / 2
+                    color: root.theme ? root.theme.surface2 : "#585b70"
+                    opacity: winListView.moving ? 0.95 : 0.45
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                }
+
                 // Empty list message
                 PluginText {
                     anchors.centerIn: parent
@@ -1000,7 +1002,6 @@ Popup {
                 Layout.fillHeight: true
                 Layout.preferredWidth: root.s(318)
                 Layout.minimumWidth: root.s(295)
-                baseColor: root.theme ? Qt.alpha(root.theme.surface0, 0.72) : "#1e1e2e"
                 clip: true
                 opacity: root.introInspector
                 transform: Translate {
@@ -1028,7 +1029,7 @@ Popup {
                     ColumnLayout {
                         id: inspectorCol
                         width: parent.width
-                        spacing: root.s(7)
+                        spacing: root.s(6)
                         opacity: 0.45 + 0.55 * root.inspectorProgress
                         transform: Translate { y: root.s(5) * (1.0 - root.inspectorProgress) }
 
@@ -1042,7 +1043,7 @@ Popup {
                                 Layout.preferredHeight: root.s(36)
                                 radius: root.s(10)
                                 scale: 0.88 + 0.12 * root.inspectorProgress
-                                color: root.theme ? Qt.alpha(root.theme.mauve, 0.2) : "#313244"
+                                color: root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.24)) : "#313244"
 
                                 PluginIcon {
                                     anchors.centerIn: parent
@@ -1106,15 +1107,13 @@ Popup {
                                     radius: root.s(5)
                                     color: {
                                         if (!root.theme) return "#313244";
-                                        if (modelData.tone === "green") return Qt.alpha(root.theme.green, 0.22);
-                                        if (modelData.tone === "yellow") return Qt.alpha(root.accentWarn, 0.22);
-                                        if (modelData.tone === "blue") return Qt.alpha(root.theme.blue, 0.22);
-                                        if (modelData.tone === "mauve") return Qt.alpha(root.theme.mauve, 0.22);
-                                        if (modelData.tone === "red") return Qt.alpha(root.theme.red, 0.22);
-                                        return Qt.alpha(root.theme.surface2, 0.55);
+                                        if (modelData.tone === "green") return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.green, 0.24));
+                                        if (modelData.tone === "yellow") return Qt.tint(root.theme.surface1, Qt.alpha(root.accentWarn, 0.28));
+                                        if (modelData.tone === "blue") return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.blue, 0.24));
+                                        if (modelData.tone === "mauve") return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.24));
+                                        if (modelData.tone === "red") return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.red, 0.24));
+                                        return root.theme.surface2;
                                     }
-                                    border.width: modelData.tone === "yellow" ? 1 : 0
-                                    border.color: Qt.alpha(root.accentWarn, 0.45)
 
                                     PluginText {
                                         id: stText
@@ -1165,7 +1164,7 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? Qt.alpha(root.theme.surface1, 0.55) : "#313244"
+                                color: root.theme ? root.theme.surface1 : "#313244"
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1195,7 +1194,7 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? Qt.alpha(root.theme.surface1, 0.55) : "#313244"
+                                color: root.theme ? root.theme.surface1 : "#313244"
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1225,7 +1224,7 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? Qt.alpha(root.theme.surface1, 0.55) : "#313244"
+                                color: root.theme ? root.theme.surface1 : "#313244"
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1256,7 +1255,7 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? Qt.alpha(root.theme.surface1, 0.55) : "#313244"
+                                color: root.theme ? root.theme.surface1 : "#313244"
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1411,10 +1410,10 @@ Popup {
                                     radius: height / 2
                                     scale: followMouse.pressed ? 0.92 : (followHover.hovered ? 1.05 : 1.0)
                                     color: root.moveFollow
-                                        ? (root.theme ? Qt.alpha(root.theme.mauve, 0.28) : "#443366")
+                                        ? (root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.28)) : "#443366")
                                         : (followHover.hovered
-                                            ? (root.theme ? Qt.alpha(root.theme.surface2, 0.85) : "#45475a")
-                                            : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+                                            ? (root.theme ? root.theme.surface2 : "#45475a")
+                                            : (root.theme ? root.theme.surface1 : "#313244"))
 
                                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -1461,10 +1460,10 @@ Popup {
                                         radius: root.s(6)
                                         scale: (!isHere && mvMouse.pressed) ? 0.90 : ((!isHere && mvHover.hovered) ? 1.06 : 1.0)
                                         color: isHere
-                                            ? (root.theme ? Qt.alpha(root.theme.mauve, 0.3) : "#443366")
+                                            ? (root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.30)) : "#443366")
                                             : (mvHover.hovered
                                                 ? (root.theme ? root.theme.surface2 : "#585b70")
-                                                : (root.theme ? Qt.alpha(root.theme.surface1, 0.8) : "#313244"))
+                                                : (root.theme ? root.theme.surface1 : "#313244"))
 
                                         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuint } }
                                         Behavior on color { ColorAnimation { duration: 150 } }
@@ -1512,7 +1511,7 @@ Popup {
                                 horizontalPadding: root.s(8)
                                 icon: "󰅖"
                                 text: root.t("action_close", "Close")
-                                accentColor: root.theme ? Qt.alpha(root.theme.red, 0.2) : "#442222"
+                                accentColor: root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.red, 0.22)) : "#442222"
                                 textColor: root.theme ? root.theme.red : "#f38ba8"
                                 onClicked: if (root.svc && root.selectedWindow) root.svc.closeWindow(root.selectedWindow)
                             }
@@ -1529,7 +1528,7 @@ Popup {
                                     : root.t("action_kill", "Kill")
                                 accentColor: armed
                                     ? (root.theme ? root.theme.red : "#f38ba8")
-                                    : (root.theme ? Qt.alpha(root.theme.surface1, 0.85) : "#313244")
+                                    : (root.theme ? root.theme.surface1 : "#313244")
                                 textColor: armed
                                     ? (root.theme ? root.theme.crust : "#11111b")
                                     : (root.theme ? root.theme.red : "#f38ba8")
@@ -1579,7 +1578,7 @@ Popup {
                 text: "↑↓ · Enter · Esc"
                 textFormat: Text.PlainText
                 font.pixelSize: root.s(10)
-                color: root.theme ? Qt.alpha(root.theme.subtext0, 0.7) : "#7f849c"
+                color: root.theme ? root.theme.subtext0 : "#7f849c"
             }
         }
     }

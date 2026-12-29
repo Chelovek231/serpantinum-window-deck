@@ -10,7 +10,7 @@ Widget {
     minWidth: variant === "compact" ? 240 : 280
     minHeight: variant === "compact" ? 110 : 190
     maxWidth: 900
-    maxHeight: 680
+    maxHeight: variant === "compact" ? 148 : 680
 
     readonly property var svc: (!previewMode && plugin && plugin.main && plugin.main.deckService) ? plugin.main.deckService : null
     readonly property var theme: plugin ? plugin.theme : null
@@ -103,7 +103,6 @@ Widget {
 
     PluginCard {
         anchors.fill: parent
-        baseColor: root.theme ? Qt.alpha(root.theme.base, 0.85) : "#1e1e2e"
         opacity: root.widgetIntro
         scale: 0.96 + 0.04 * root.widgetIntro
         transform: Translate { y: root.s(6) * (1.0 - root.widgetIntro) }
@@ -123,7 +122,7 @@ Widget {
                     Layout.preferredWidth: root.s(38)
                     Layout.preferredHeight: root.s(38)
                     radius: root.s(10)
-                    color: root.theme ? Qt.alpha(root.theme.mauve, 0.22) : "#313244"
+                    color: root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.24)) : "#313244"
 
                     PluginIcon {
                         anchors.centerIn: parent
@@ -180,6 +179,8 @@ Widget {
                     }
                 }
             }
+
+            Item { Layout.fillHeight: true }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -279,8 +280,8 @@ Widget {
                             color: isActive
                                 ? (root.theme ? root.theme.mauve : "#cba6f7")
                                 : (wWsHover.hovered
-                                    ? (root.theme ? Qt.alpha(root.theme.surface2, 0.9) : "#45475a")
-                                    : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+                                    ? (root.theme ? root.theme.surface2 : "#45475a")
+                                    : (root.theme ? root.theme.surface1 : "#313244"))
 
                             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                             Behavior on color { ColorAnimation { duration: 150 } }
@@ -362,10 +363,10 @@ Widget {
                         radius: root.s(6)
                         scale: (!root.previewMode && rowMouse.pressed) ? 0.985 : ((!root.previewMode && rowHover.hovered) ? 1.01 : 1.0)
                         color: modelData.focused
-                            ? (root.theme ? Qt.alpha(root.theme.mauve, 0.2) : "#313244")
+                            ? (root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.24)) : "#313244")
                             : (rowHover.hovered
-                                ? (root.theme ? Qt.alpha(root.theme.surface1, 0.85) : "#313244")
-                                : (root.theme ? Qt.alpha(root.theme.surface1, 0.45) : "#242436"))
+                                ? (root.theme ? root.theme.surface2 : "#45475a")
+                                : (root.theme ? root.theme.surface1 : "#313244"))
 
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                         Behavior on color { ColorAnimation { duration: 150 } }

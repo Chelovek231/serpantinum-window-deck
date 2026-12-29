@@ -26,25 +26,23 @@ Rectangle {
     )
 
     radius: theme ? theme.borderRadius : 10
-    color: theme ? Qt.alpha(theme.mantle, 0.72) : "#181825"
-    border.width: 1
-    border.color: theme ? Qt.alpha(theme.surface2, 0.55) : "#45475a"
+    color: theme ? theme.surface1 : "#313244"
     clip: true
 
-    // Subtle monitor grid lines
+    // Subtle solid monitor grid lines
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
         anchors.right: parent.right
         height: 1
-        color: root.theme ? Qt.alpha(root.theme.surface2, 0.18) : "#18ffffff"
+        color: root.theme ? root.theme.surface0 : "#1e1e2e"
     }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 1
-        color: root.theme ? Qt.alpha(root.theme.surface2, 0.18) : "#18ffffff"
+        color: root.theme ? root.theme.surface0 : "#1e1e2e"
     }
 
     Item {
@@ -62,31 +60,22 @@ Rectangle {
                 readonly property bool isFocused: modelData.focused === true
                 readonly property bool isHovered: root.interactive && tileHover.hovered
 
-                x: modelData.x
-                y: modelData.y
-                width: modelData.w
-                height: modelData.h
+                // 1px inset creates a clean borderless channel between adjacent tiled windows
+                x: modelData.x + 1
+                y: modelData.y + 1
+                width: Math.max(12, modelData.w - 2)
+                height: Math.max(10, modelData.h - 2)
                 z: modelData.zOrder + (isSelected ? 50 : 0) + (isHovered ? 60 : 0)
                 scale: (root.interactive && tileMouse.pressed) ? 0.95 : (isHovered ? 1.035 : 1.0)
                 radius: Math.max(3, Math.min(6, (root.theme ? root.theme.borderRadius : 8) * 0.5))
 
                 color: {
-                    if (!root.theme) return isSelected ? "#cba6f7" : "#313244";
-                    let baseBg = root.theme.base;
-                    if (isSelected) return Qt.tint(baseBg, Qt.alpha(root.theme.mauve, isHovered ? 0.42 : 0.32));
-                    if (isFocused) return Qt.tint(baseBg, Qt.alpha(root.theme.blue, isHovered ? 0.34 : 0.24));
-                    if (modelData.floating) return Qt.tint(baseBg, Qt.alpha(root.theme.peach, isHovered ? 0.32 : 0.22));
-                    return Qt.tint(baseBg, Qt.alpha(root.theme.surface1, isHovered ? 0.88 : 0.72));
-                }
-
-                border.width: (isSelected || isHovered) ? 1.6 : 1
-                border.color: {
-                    if (!root.theme) return "#89b4fa";
-                    if (isSelected) return root.theme.mauve;
-                    if (isHovered) return root.theme.text;
-                    if (isFocused) return root.theme.blue;
-                    if (modelData.floating) return Qt.alpha(root.theme.peach, 0.9);
-                    return Qt.alpha(root.theme.surface2, 0.9);
+                    if (!root.theme) return isSelected ? "#cba6f7" : "#45475a";
+                    let tileBase = root.theme.surface2;
+                    if (isSelected) return Qt.tint(tileBase, Qt.alpha(root.theme.mauve, isHovered ? 0.48 : 0.36));
+                    if (isFocused) return Qt.tint(tileBase, Qt.alpha(root.theme.blue, isHovered ? 0.42 : 0.30));
+                    if (modelData.floating) return Qt.tint(tileBase, Qt.alpha(root.theme.peach, isHovered ? 0.40 : 0.28));
+                    return isHovered ? Qt.tint(tileBase, Qt.alpha(root.theme.text, 0.10)) : tileBase;
                 }
 
                 Behavior on x { enabled: root.animateTiles; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -95,7 +84,6 @@ Rectangle {
                 Behavior on height { enabled: root.animateTiles; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 Behavior on scale { enabled: root.animateTiles; NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                 Behavior on color { enabled: root.animateTiles; ColorAnimation { duration: 150 } }
-                Behavior on border.color { enabled: root.animateTiles; ColorAnimation { duration: 150 } }
 
                 HoverHandler {
                     id: tileHover
