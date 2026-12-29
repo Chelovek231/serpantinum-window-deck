@@ -300,6 +300,20 @@ function normalizeNiri(niriWindows, niriWorkspaces, baseWindows) {
     return out;
 }
 
+function _extractBackendId(rawId, compName) {
+    if (rawId === undefined || rawId === null) return "";
+    var s = String(rawId).trim();
+    if (!s) return "";
+    if (s.indexOf("hypr:") === 0) {
+        var addr = s.slice(5);
+        if (/^[0-9a-fA-F]+$/.test(addr)) addr = "0x" + addr;
+        return isValidHexAddr(addr) ? addr : "";
+    }
+    if (isValidHexAddr(s)) return s;
+    if (isPositiveInt(s)) return s;
+    return "";
+}
+
 function normalizeGeneric(baseWindows, compName) {
     var out = [];
     var list = Array.isArray(baseWindows) ? baseWindows : [];
@@ -308,10 +322,11 @@ function normalizeGeneric(baseWindows, compName) {
         if (!bw) continue;
         var wsIdx = Number(bw.workspace);
         var wsId = isFinite(wsIdx) && wsIdx >= 0 ? wsIdx + 1 : 0;
+        var backendId = _extractBackendId(bw.id, compName);
         out.push({
             id: String(bw.id !== undefined ? bw.id : ("win-" + i)),
             compositorId: bw.id,
-            backendId: "",
+            backendId: backendId,
             backend: String(compName || "generic").toLowerCase(),
             appId: String(bw.appId || ""),
             initialClass: String(bw.appId || ""),

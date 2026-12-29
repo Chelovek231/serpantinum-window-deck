@@ -90,18 +90,24 @@ Item {
     readonly property int activeWorkspaceIndex: comp ? Number(comp.activeWorkspace) : 0
     readonly property int activeWorkspaceId: activeWorkspaceIndex >= 0 ? activeWorkspaceIndex + 1 : 1
 
+    // When popup/widget subscribers are active, use enriched compositor data (geometry/floating/RAM/CPU).
+    // When idle (subscribers === 0, e.g. only BarDeck is visible), always use live event-driven
+    // plugin.compositor.windows so the bar updates immediately on workspace/focus switches at 0% CPU.
     readonly property var windows: {
         if (!hasCompositorPerm) return [];
-        let src = (_hasRichData && hasExecPerm)
+        let src = (subscribers > 0 && _hasRichData && hasExecPerm)
             ? _rawRichWindows
             : Util.normalizeGeneric(baseWindows, compositorName);
-        return Util.attachMetrics(src, (showMetrics && hasExecPerm) ? _psMap : ({}));
+        return Util.attachMetrics(src, (subscribers > 0 && showMetrics && hasExecPerm) ? _psMap : ({}));
     }
 
     readonly property var focusedWindow: {
         let list = windows;
         for (let i = 0; i < list.length; i++) {
-            if (list[i].focused) return list[i];
+            let w = list[i];
+            if (w.focused && (w.workspaceId <= 0 || w.workspaceId === activeWorkspaceId)) {
+                return w;
+            }
         }
         return null;
     }
@@ -143,20 +149,14 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        // Single one-shot warm-up so the first popup open has geometry ready immediately
-        // (no background polling while closed).
-        if (richControlsAvailable) {
-            refresh();
-        }
-    }
-
     function unsubscribe() {
         subscribers = Math.max(0, subscribers - 1);
         if (subscribers === 0) {
             pollTimer.stop();
             debounceTimer.stop();
             postActionTimer.stop();
+            _hasRichData = false;
+            _rawRichWindows = [];
         }
     }
 
@@ -196,6 +196,12 @@ Item {
     }
 
     onBaseWindowsChanged: {
+        if (subscribers > 0 && richControlsAvailable) {
+            debounceTimer.restart();
+        }
+    }
+
+    onActiveWorkspaceIndexChanged: {
         if (subscribers > 0 && richControlsAvailable) {
             debounceTimer.restart();
         }
