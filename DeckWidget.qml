@@ -19,6 +19,9 @@ Widget {
     function t(k, fb) { return plugin ? plugin.t(k, fb) : fb; }
 
     property bool _subscribed: false
+    property real widgetIntro: previewMode ? 1.0 : 0.0
+    property real compactIconPop: 1.0
+    property string _lastCompactIcon: ""
     readonly property var sampleWindows: previewMode ? Util.previewSampleWindows() : []
     readonly property var windows: previewMode ? sampleWindows : (svc ? svc.windows : [])
     readonly property var focused: {
@@ -27,6 +30,30 @@ Widget {
     }
     readonly property int activeWsId: previewMode ? 1 : (svc ? svc.activeWorkspaceId : 1)
     readonly property var workspaces: Util.collectWorkspaces(windows, activeWsId)
+
+    NumberAnimation {
+        id: widgetIntroAnim
+        target: root
+        property: "widgetIntro"
+        from: 0.0
+        to: 1.0
+        duration: 240
+        easing.type: Easing.OutCubic
+    }
+
+    SequentialAnimation {
+        id: compactIconPopAnim
+        NumberAnimation { target: root; property: "compactIconPop"; to: 1.16; duration: 90; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "compactIconPop"; to: 1.0; duration: 180; easing.type: Easing.OutBack }
+    }
+
+    onFocusedChanged: {
+        let ic = focused ? focused.icon : "󱂬";
+        if (!previewMode && visible && _lastCompactIcon !== "" && ic !== _lastCompactIcon) {
+            compactIconPopAnim.restart();
+        }
+        _lastCompactIcon = ic;
+    }
 
     function _syncSubscription() {
         let want = !previewMode && visible && !!svc;
@@ -39,11 +66,37 @@ Widget {
         }
     }
 
-    onVisibleChanged: _syncSubscription()
-    onPreviewModeChanged: _syncSubscription()
+    onVisibleChanged: {
+        _syncSubscription();
+        if (!previewMode && visible) {
+            widgetIntro = 0.0;
+            widgetIntroAnim.restart();
+        } else if (!visible) {
+            widgetIntroAnim.stop();
+            compactIconPopAnim.stop();
+        }
+    }
+    onPreviewModeChanged: {
+        _syncSubscription();
+        if (previewMode) {
+            widgetIntroAnim.stop();
+            widgetIntro = 1.0;
+        }
+    }
     onSvcChanged: _syncSubscription()
-    Component.onCompleted: _syncSubscription()
+    Component.onCompleted: {
+        _syncSubscription();
+        _lastCompactIcon = focused ? focused.icon : "󱂬";
+        if (!previewMode && visible) {
+            widgetIntro = 0.0;
+            widgetIntroAnim.restart();
+        } else {
+            widgetIntro = 1.0;
+        }
+    }
     Component.onDestruction: {
+        widgetIntroAnim.stop();
+        compactIconPopAnim.stop();
         if (_subscribed && svc) svc.unsubscribe();
         _subscribed = false;
     }
@@ -51,6 +104,9 @@ Widget {
     PluginCard {
         anchors.fill: parent
         baseColor: root.theme ? Qt.alpha(root.theme.base, 0.85) : "#1e1e2e"
+        opacity: root.widgetIntro
+        scale: 0.96 + 0.04 * root.widgetIntro
+        transform: Translate { y: root.s(6) * (1.0 - root.widgetIntro) }
 
         // --- Compact Active Window HUD variant ---
         ColumnLayout {
@@ -71,6 +127,7 @@ Widget {
 
                     PluginIcon {
                         anchors.centerIn: parent
+                        scale: root.compactIconPop
                         text: root.focused ? root.focused.icon : "󱂬"
                         font.pixelSize: root.s(19)
                         color: root.theme ? root.theme.mauve : "#cba6f7"
@@ -212,32 +269,44 @@ Widget {
                     Repeater {
                         model: root.workspaces.slice(0, 5)
                         delegate: Rectangle {
+                            id: wWsPill
                             required property var modelData
                             readonly property bool isActive: modelData.id === root.activeWsId
                             height: root.s(20)
                             width: wLbl.implicitWidth + root.s(10)
                             radius: root.s(6)
+                            scale: (!root.previewMode && wWsMouse.pressed) ? 0.92 : ((!root.previewMode && wWsHover.hovered) ? 1.07 : 1.0)
                             color: isActive
                                 ? (root.theme ? root.theme.mauve : "#cba6f7")
-                                : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244")
+                                : (wWsHover.hovered
+                                    ? (root.theme ? Qt.alpha(root.theme.surface2, 0.9) : "#45475a")
+                                    : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+
+                            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                            Behavior on color { ColorAnimation { duration: 150 } }
+
+                            HoverHandler { id: wWsHover; enabled: !root.previewMode }
 
                             PluginText {
                                 id: wLbl
                                 anchors.centerIn: parent
-                                text: modelData.label
+                                text: wWsPill.modelData.label
                                 textFormat: Text.PlainText
                                 font.pixelSize: root.s(10)
                                 font.weight: Font.Bold
-                                color: isActive
+                                color: wWsPill.isActive
                                     ? (root.theme ? root.theme.crust : "#11111b")
                                     : (root.theme ? root.theme.text : "#cdd6f4")
+
+                                Behavior on color { ColorAnimation { duration: 150 } }
                             }
 
                             MouseArea {
+                                id: wWsMouse
                                 anchors.fill: parent
                                 enabled: !root.previewMode
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: if (root.svc) root.svc.focusWorkspace(modelData.id)
+                                onClicked: if (root.svc) root.svc.focusWorkspace(wWsPill.modelData.id)
                             }
                         }
                     }
@@ -291,15 +360,20 @@ Widget {
                         Layout.fillWidth: true
                         Layout.preferredHeight: root.s(26)
                         radius: root.s(6)
+                        scale: (!root.previewMode && rowMouse.pressed) ? 0.985 : ((!root.previewMode && rowHover.hovered) ? 1.01 : 1.0)
                         color: modelData.focused
                             ? (root.theme ? Qt.alpha(root.theme.mauve, 0.2) : "#313244")
                             : (rowHover.hovered
                                 ? (root.theme ? Qt.alpha(root.theme.surface1, 0.85) : "#313244")
                                 : (root.theme ? Qt.alpha(root.theme.surface1, 0.45) : "#242436"))
 
-                        HoverHandler { id: rowHover }
+                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                        Behavior on color { ColorAnimation { duration: 150 } }
+
+                        HoverHandler { id: rowHover; enabled: !root.previewMode }
 
                         MouseArea {
+                            id: rowMouse
                             anchors.fill: parent
                             enabled: !root.previewMode
                             cursorShape: Qt.PointingHandCursor

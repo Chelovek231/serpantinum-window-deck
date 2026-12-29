@@ -23,33 +23,126 @@ Popup {
     property string selectedId: ""
     property bool moveFollow: false
     property string armedKillId: ""
-    property real introProgress: 0.0
+    property real introFrame: 0.0
+    property real introHeader: 0.0
+    property real introPills: 0.0
+    property real introList: 0.0
+    property real introInspector: 0.0
+    property real introFooter: 0.0
+    property real listSwitchProgress: 1.0
+    property real inspectorProgress: 1.0
+    property real killShakeX: 0.0
+    property string _lastInspectedId: ""
     property bool _allowMapAnim: false
     property var _exitCallback: null
 
-    function startExit(onFinished) {
+    function _resetIntroStages() {
+        introFrame = 0.0;
+        introHeader = 0.0;
+        introPills = 0.0;
+        introList = 0.0;
+        introInspector = 0.0;
+        introFooter = 0.0;
+    }
+
+    function _stopTransientAnims() {
         introAnim.stop();
+        listSwitchAnim.stop();
+        inspectorSwitchAnim.stop();
+        killShakeAnim.stop();
+        refreshSpinAnim.stop();
+        if (typeof refreshBtn !== "undefined" && refreshBtn) refreshBtn.rotation = 0;
+        killShakeX = 0.0;
+        listSwitchProgress = 1.0;
+        inspectorProgress = 1.0;
+    }
+
+    function startExit(onFinished) {
+        _stopTransientAnims();
         _exitCallback = onFinished || null;
         exitAnim.restart();
     }
 
-    NumberAnimation {
+    ParallelAnimation {
         id: introAnim
-        target: root
-        property: "introProgress"
-        from: 0.0
-        to: 1.0
-        duration: 210
-        easing.type: Easing.OutCubic
+
+        NumberAnimation {
+            target: root
+            property: "introFrame"
+            from: 0.0
+            to: 1.0
+            duration: 240
+            easing.type: Easing.OutCubic
+        }
+
+        SequentialAnimation {
+            PauseAnimation { duration: 25 }
+            NumberAnimation {
+                target: root
+                property: "introHeader"
+                from: 0.0
+                to: 1.0
+                duration: 220
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        SequentialAnimation {
+            PauseAnimation { duration: 60 }
+            NumberAnimation {
+                target: root
+                property: "introPills"
+                from: 0.0
+                to: 1.0
+                duration: 230
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        SequentialAnimation {
+            PauseAnimation { duration: 90 }
+            NumberAnimation {
+                target: root
+                property: "introList"
+                from: 0.0
+                to: 1.0
+                duration: 260
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        SequentialAnimation {
+            PauseAnimation { duration: 120 }
+            NumberAnimation {
+                target: root
+                property: "introInspector"
+                from: 0.0
+                to: 1.0
+                duration: 280
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        SequentialAnimation {
+            PauseAnimation { duration: 145 }
+            NumberAnimation {
+                target: root
+                property: "introFooter"
+                from: 0.0
+                to: 1.0
+                duration: 210
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     SequentialAnimation {
         id: exitAnim
         NumberAnimation {
             target: root
-            property: "introProgress"
+            property: "introFrame"
             to: 0.0
-            duration: 130
+            duration: 140
             easing.type: Easing.InCubic
         }
         ScriptAction {
@@ -61,12 +154,60 @@ Popup {
         }
     }
 
+    NumberAnimation {
+        id: listSwitchAnim
+        target: root
+        property: "listSwitchProgress"
+        from: 0.0
+        to: 1.0
+        duration: 180
+        easing.type: Easing.OutCubic
+    }
+
+    NumberAnimation {
+        id: inspectorSwitchAnim
+        target: root
+        property: "inspectorProgress"
+        from: 0.0
+        to: 1.0
+        duration: 200
+        easing.type: Easing.OutCubic
+    }
+
+    SequentialAnimation {
+        id: killShakeAnim
+        NumberAnimation { target: root; property: "killShakeX"; to: -5; duration: 40; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "killShakeX"; to: 5; duration: 50; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "killShakeX"; to: -3; duration: 45; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "killShakeX"; to: 2; duration: 40; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "killShakeX"; to: 0; duration: 35; easing.type: Easing.OutQuad }
+    }
+
+    NumberAnimation {
+        id: refreshSpinAnim
+        target: refreshBtn
+        property: "rotation"
+        from: 0
+        to: 360
+        duration: 420
+        easing.type: Easing.OutCubic
+    }
+
     Timer {
         id: mapAnimEnableTimer
-        interval: 220
+        interval: 280
         repeat: false
         onTriggered: root._allowMapAnim = true
     }
+
+    function _triggerListTransition() {
+        if (!root.shown) return;
+        listSwitchAnim.restart();
+    }
+
+    onWorkspaceFilterChanged: _triggerListTransition()
+    onSortByChanged: _triggerListTransition()
+    onSearchQueryChanged: _triggerListTransition()
 
     readonly property var allWindows: svc ? svc.windows : []
     readonly property var filteredWindows: Util.filterAndSortWindows(allWindows, searchQuery, workspaceFilter, sortBy)
@@ -112,11 +253,20 @@ Popup {
         }
     }
 
+    onSelectedWindowChanged: {
+        let newId = selectedWindow ? selectedWindow.id : "";
+        if (root.shown && newId !== "" && _lastInspectedId !== "" && newId !== _lastInspectedId) {
+            inspectorSwitchAnim.restart();
+        }
+        _lastInspectedId = newId;
+    }
+
     onShownChanged: {
         _syncSubscription();
         if (shown) {
             exitAnim.stop();
             _exitCallback = null;
+            _stopTransientAnims();
             _allowMapAnim = false;
             mapAnimEnableTimer.restart();
             armedKillId = "";
@@ -124,13 +274,15 @@ Popup {
             if (svc && svc.focusedWindow) {
                 selectedId = svc.focusedWindow.id;
             }
-            introProgress = 0.0;
+            _lastInspectedId = selectedWindow ? selectedWindow.id : "";
+            _resetIntroStages();
             introAnim.restart();
             searchInput.forceActiveFocus();
         } else {
-            introAnim.stop();
+            _stopTransientAnims();
             mapAnimEnableTimer.stop();
             _allowMapAnim = false;
+            _lastInspectedId = "";
             searchQuery = "";
             searchInput.text = "";
             armedKillId = "";
@@ -144,11 +296,16 @@ Popup {
         if (shown) {
             _allowMapAnim = false;
             mapAnimEnableTimer.restart();
-            introProgress = 0.0;
+            _lastInspectedId = selectedWindow ? selectedWindow.id : "";
+            _resetIntroStages();
             introAnim.restart();
         }
     }
     Component.onDestruction: {
+        _stopTransientAnims();
+        exitAnim.stop();
+        mapAnimEnableTimer.stop();
+        killResetTimer.stop();
         if (_subscribed && svc) svc.unsubscribe();
         _subscribed = false;
     }
@@ -199,6 +356,7 @@ Popup {
         } else {
             armedKillId = win.id;
             killResetTimer.restart();
+            killShakeAnim.restart();
         }
     }
 
@@ -253,9 +411,9 @@ Popup {
     Item {
         id: popupFrame
         anchors.fill: parent
-        opacity: root.introProgress
-        scale: 0.96 + 0.04 * root.introProgress
-        transform: Translate { y: root.s(8) * (1.0 - root.introProgress) }
+        opacity: root.introFrame
+        scale: 0.94 + 0.06 * root.introFrame
+        transform: Translate { y: root.s(10) * (1.0 - root.introFrame) }
 
     Rectangle {
         anchors.fill: parent
@@ -299,6 +457,8 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             spacing: root.s(8)
+            opacity: root.introHeader
+            transform: Translate { y: root.s(6) * (1.0 - root.introHeader) }
 
             PluginIcon {
                 text: "󱂬"
@@ -320,6 +480,8 @@ Popup {
                 radius: height / 2
                 color: root.theme ? Qt.alpha(root.theme.surface1, 0.8) : "#313244"
 
+                Behavior on width { enabled: root.shown; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
                 PluginText {
                     id: countText
                     anchors.centerIn: parent
@@ -339,6 +501,8 @@ Popup {
                 width: ramSummaryText.implicitWidth + root.s(14)
                 radius: height / 2
                 color: root.theme ? Qt.alpha(root.theme.blue, 0.16) : "#223344"
+
+                Behavior on width { enabled: root.shown; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 PluginText {
                     id: ramSummaryText
@@ -364,11 +528,15 @@ Popup {
 
             // Manual refresh button
             PluginIconButton {
+                id: refreshBtn
                 visible: !!root.svc && root.svc.richControlsAvailable
                 size: root.s(28)
                 iconFontSize: root.s(14)
                 icon: "󰑐"
-                onClicked: if (root.svc) root.svc.refresh()
+                onClicked: {
+                    refreshSpinAnim.restart();
+                    if (root.svc) root.svc.refresh();
+                }
             }
         }
 
@@ -376,6 +544,8 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             spacing: root.s(8)
+            opacity: root.introHeader
+            transform: Translate { y: root.s(6) * (1.0 - root.introHeader) }
 
             PluginInput {
                 id: searchInput
@@ -401,15 +571,18 @@ Popup {
         // Workspace pills strip
         Flickable {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.s(28)
-            contentWidth: wsPillRow.implicitWidth
+            Layout.preferredHeight: root.s(30)
+            contentWidth: wsPillRow.implicitWidth + root.s(6)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            opacity: root.introPills
+            transform: Translate { y: root.s(6) * (1.0 - root.introPills) }
 
             Row {
                 id: wsPillRow
+                x: root.s(2)
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: root.s(6)
-                height: parent.height
 
                 // "All" pill
                 Rectangle {
@@ -417,9 +590,17 @@ Popup {
                     height: root.s(26)
                     width: allLabel.implicitWidth + root.s(18)
                     radius: root.theme ? root.theme.borderRadius : 8
+                    scale: allMouse.pressed ? 0.94 : (allHover.hovered ? 1.04 : 1.0)
                     color: root.workspaceFilter === 0
                         ? (root.theme ? root.theme.mauve : "#cba6f7")
-                        : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244")
+                        : (allHover.hovered
+                            ? (root.theme ? Qt.alpha(root.theme.surface2, 0.85) : "#45475a")
+                            : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+
+                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
+
+                    HoverHandler { id: allHover }
 
                     PluginText {
                         id: allLabel
@@ -431,9 +612,12 @@ Popup {
                         color: root.workspaceFilter === 0
                             ? (root.theme ? root.theme.crust : "#11111b")
                             : (root.theme ? root.theme.text : "#cdd6f4")
+
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
 
                     MouseArea {
+                        id: allMouse
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.workspaceFilter = 0
@@ -442,13 +626,22 @@ Popup {
 
                 // "Floating" filter pill (shown when floating windows exist)
                 Rectangle {
+                    id: floatPill
                     visible: !!root.svc && root.svc.floatingCount > 0
                     height: root.s(26)
                     width: floatLabel.implicitWidth + root.s(18)
                     radius: root.theme ? root.theme.borderRadius : 8
+                    scale: floatMouse.pressed ? 0.94 : (floatHover.hovered ? 1.04 : 1.0)
                     color: root.workspaceFilter === -2
                         ? root.accentWarn
-                        : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244")
+                        : (floatHover.hovered
+                            ? (root.theme ? Qt.alpha(root.theme.surface2, 0.85) : "#45475a")
+                            : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+
+                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                    Behavior on color { ColorAnimation { duration: 160 } }
+
+                    HoverHandler { id: floatHover }
 
                     PluginText {
                         id: floatLabel
@@ -460,9 +653,12 @@ Popup {
                         color: root.workspaceFilter === -2
                             ? (root.theme ? root.theme.crust : "#11111b")
                             : (root.theme ? root.theme.text : "#cdd6f4")
+
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
 
                     MouseArea {
+                        id: floatMouse
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.workspaceFilter = (root.workspaceFilter === -2 ? 0 : -2)
@@ -481,11 +677,20 @@ Popup {
                         height: root.s(26)
                         width: wsText.implicitWidth + root.s(18)
                         radius: root.theme ? root.theme.borderRadius : 8
+                        scale: wsMouse.pressed ? 0.94 : (wsHover.hovered ? 1.04 : 1.0)
                         color: activeFilter
                             ? (root.theme ? root.theme.mauve : "#cba6f7")
-                            : (root.theme ? Qt.alpha(root.theme.surface1, isCurrentWs ? 0.95 : 0.6) : "#313244")
+                            : (wsHover.hovered
+                                ? (root.theme ? Qt.alpha(root.theme.surface2, 0.9) : "#45475a")
+                                : (root.theme ? Qt.alpha(root.theme.surface1, isCurrentWs ? 0.95 : 0.6) : "#313244"))
                         border.width: (!activeFilter && isCurrentWs) ? 1 : 0
                         border.color: root.theme ? Qt.alpha(root.theme.mauve, 0.7) : "#cba6f7"
+
+                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                        Behavior on color { ColorAnimation { duration: 160 } }
+                        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                        HoverHandler { id: wsHover }
 
                         PluginText {
                             id: wsText
@@ -497,9 +702,12 @@ Popup {
                             color: wsPill.activeFilter
                                 ? (root.theme ? root.theme.crust : "#11111b")
                                 : (root.theme ? root.theme.text : "#cdd6f4")
+
+                            Behavior on color { ColorAnimation { duration: 150 } }
                         }
 
                         MouseArea {
+                            id: wsMouse
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
@@ -532,6 +740,11 @@ Popup {
                 Layout.preferredWidth: root.s(375)
                 baseColor: root.theme ? Qt.alpha(root.theme.surface0, 0.55) : "#1e1e2e"
                 clip: true
+                opacity: root.introList
+                transform: Translate {
+                    x: -root.s(8) * (1.0 - root.introList)
+                    y: root.s(6) * (1.0 - root.introList)
+                }
 
                 ListView {
                     id: winListView
@@ -541,6 +754,8 @@ Popup {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.filteredWindows
+                    opacity: 0.45 + 0.55 * root.listSwitchProgress
+                    transform: Translate { y: root.s(4) * (1.0 - root.listSwitchProgress) }
 
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
@@ -551,9 +766,11 @@ Popup {
                         readonly property bool isSelected: root.selectedWindow && root.selectedWindow.id === modelData.id
                         readonly property bool isFocused: modelData.focused === true
 
-                        width: winListView.width
+                        x: root.s(2)
+                        width: winListView.width - root.s(4)
                         height: root.s(56)
                         radius: root.theme ? root.theme.borderRadius : 8
+                        scale: cardMouse.pressed ? 0.985 : (cardHover.hovered ? 1.008 : 1.0)
                         color: {
                             if (!root.theme) return isSelected ? "#45475a" : "#313244";
                             if (isSelected) return Qt.alpha(root.theme.mauve, 0.22);
@@ -568,9 +785,14 @@ Popup {
                             return "transparent";
                         }
 
+                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Behavior on border.color { ColorAnimation { duration: 150 } }
+
                         HoverHandler { id: cardHover }
 
                         MouseArea {
+                            id: cardMouse
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.selectById(winCard.modelData.id)
@@ -588,11 +810,16 @@ Popup {
                                 Layout.preferredWidth: root.s(34)
                                 Layout.preferredHeight: root.s(34)
                                 radius: root.s(9)
+                                scale: winCard.isSelected ? 1.06 : 1.0
                                 color: {
                                     if (!root.theme) return "#313244";
                                     if (winCard.isFocused) return Qt.alpha(root.theme.mauve, 0.24);
+                                    if (winCard.isSelected) return Qt.alpha(root.theme.mauve, 0.16);
                                     return Qt.alpha(root.theme.surface2, 0.55);
                                 }
+
+                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+                                Behavior on color { ColorAnimation { duration: 160 } }
 
                                 PluginIcon {
                                     anchors.centerIn: parent
@@ -715,10 +942,18 @@ Popup {
                                 }
                             }
 
-                            // Inline quick buttons (visible on hover or selected)
+                            // Inline quick buttons (smooth fade + slide on hover or selected)
                             Row {
+                                id: quickActionsRow
+                                readonly property bool reveal: cardHover.hovered || winCard.isSelected
                                 spacing: root.s(2)
-                                visible: cardHover.hovered || winCard.isSelected
+                                opacity: reveal ? 1.0 : 0.0
+                                visible: opacity > 0.01
+                                transform: Translate {
+                                    x: quickActionsRow.reveal ? 0 : root.s(6)
+                                    Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                                }
+                                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                                 PluginIconButton {
                                     size: root.s(26)
@@ -767,6 +1002,11 @@ Popup {
                 Layout.minimumWidth: root.s(295)
                 baseColor: root.theme ? Qt.alpha(root.theme.surface0, 0.72) : "#1e1e2e"
                 clip: true
+                opacity: root.introInspector
+                transform: Translate {
+                    x: root.s(8) * (1.0 - root.introInspector)
+                    y: root.s(6) * (1.0 - root.introInspector)
+                }
 
                 PluginText {
                     anchors.centerIn: parent
@@ -789,6 +1029,8 @@ Popup {
                         id: inspectorCol
                         width: parent.width
                         spacing: root.s(7)
+                        opacity: 0.45 + 0.55 * root.inspectorProgress
+                        transform: Translate { y: root.s(5) * (1.0 - root.inspectorProgress) }
 
                         // Selected window header
                         RowLayout {
@@ -799,6 +1041,7 @@ Popup {
                                 Layout.preferredWidth: root.s(36)
                                 Layout.preferredHeight: root.s(36)
                                 radius: root.s(10)
+                                scale: 0.88 + 0.12 * root.inspectorProgress
                                 color: root.theme ? Qt.alpha(root.theme.mauve, 0.2) : "#313244"
 
                                 PluginIcon {
@@ -1162,12 +1405,22 @@ Popup {
                                 Item { Layout.fillWidth: true }
 
                                 Rectangle {
+                                    id: followPill
                                     height: root.s(18)
                                     width: followTxt.implicitWidth + root.s(12)
                                     radius: height / 2
+                                    scale: followMouse.pressed ? 0.92 : (followHover.hovered ? 1.05 : 1.0)
                                     color: root.moveFollow
                                         ? (root.theme ? Qt.alpha(root.theme.mauve, 0.28) : "#443366")
-                                        : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244")
+                                        : (followHover.hovered
+                                            ? (root.theme ? Qt.alpha(root.theme.surface2, 0.85) : "#45475a")
+                                            : (root.theme ? Qt.alpha(root.theme.surface1, 0.7) : "#313244"))
+
+                                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
+                                    Behavior on color { ColorAnimation { duration: 160 } }
+                                    Behavior on width { enabled: root.shown; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                                    HoverHandler { id: followHover }
 
                                     PluginText {
                                         id: followTxt
@@ -1178,9 +1431,12 @@ Popup {
                                         color: root.moveFollow
                                             ? (root.theme ? root.theme.mauve : "#cba6f7")
                                             : (root.theme ? root.theme.subtext0 : "#a6adc8")
+
+                                        Behavior on color { ColorAnimation { duration: 150 } }
                                     }
 
                                     MouseArea {
+                                        id: followMouse
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: root.moveFollow = !root.moveFollow
@@ -1203,11 +1459,15 @@ Popup {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: root.s(24)
                                         radius: root.s(6)
+                                        scale: (!isHere && mvMouse.pressed) ? 0.90 : ((!isHere && mvHover.hovered) ? 1.06 : 1.0)
                                         color: isHere
                                             ? (root.theme ? Qt.alpha(root.theme.mauve, 0.3) : "#443366")
                                             : (mvHover.hovered
                                                 ? (root.theme ? root.theme.surface2 : "#585b70")
                                                 : (root.theme ? Qt.alpha(root.theme.surface1, 0.8) : "#313244"))
+
+                                        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuint } }
+                                        Behavior on color { ColorAnimation { duration: 150 } }
 
                                         HoverHandler { id: mvHover }
 
@@ -1220,9 +1480,12 @@ Popup {
                                             color: mvBtn.isHere
                                                 ? (root.theme ? root.theme.mauve : "#cba6f7")
                                                 : (root.theme ? root.theme.text : "#cdd6f4")
+
+                                            Behavior on color { ColorAnimation { duration: 150 } }
                                         }
 
                                         MouseArea {
+                                            id: mvMouse
                                             anchors.fill: parent
                                             enabled: !mvBtn.isHere
                                             cursorShape: mvBtn.isHere ? Qt.ArrowCursor : Qt.PointingHandCursor
@@ -1270,6 +1533,7 @@ Popup {
                                 textColor: armed
                                     ? (root.theme ? root.theme.crust : "#11111b")
                                     : (root.theme ? root.theme.red : "#f38ba8")
+                                transform: Translate { x: root.killShakeX }
                                 onClicked: if (root.selectedWindow) root.triggerKill(root.selectedWindow)
                             }
                         }
@@ -1282,6 +1546,8 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             spacing: root.s(10)
+            opacity: root.introFooter
+            transform: Translate { y: root.s(4) * (1.0 - root.introFooter) }
 
             PluginText {
                 text: (root.svc && root.svc.compositorName ? root.svc.compositorName : "Wayland")

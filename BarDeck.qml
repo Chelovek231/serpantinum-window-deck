@@ -20,6 +20,37 @@ BarFace {
     readonly property string focusedTitle: focused ? focused.title : (plugin ? plugin.t("bar_desktop", "Desktop") : "Desktop")
     readonly property string focusedApp: focused ? focused.shortApp : (plugin ? plugin.t("bar_desktop", "Desktop") : "Desktop")
 
+    property real _iconPopScale: 1.0
+    property real _tapBounce: 1.0
+    property bool _ready: false
+
+    Component.onCompleted: _ready = true
+
+    onFocusedIconChanged: {
+        if (_ready && !isPreview) iconPopAnim.restart();
+    }
+
+    onWsIdChanged: {
+        if (_ready && !isPreview) iconPopAnim.restart();
+    }
+
+    SequentialAnimation {
+        id: iconPopAnim
+        NumberAnimation { target: root; property: "_iconPopScale"; to: 1.22; duration: 90; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "_iconPopScale"; to: 1.0; duration: 190; easing.type: Easing.OutBack }
+    }
+
+    SequentialAnimation {
+        id: tapBounceAnim
+        NumberAnimation { target: root; property: "_tapBounce"; to: 0.93; duration: 70; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "_tapBounce"; to: 1.0; duration: 170; easing.type: Easing.OutBack }
+    }
+
+    HoverHandler {
+        id: barHover
+        enabled: !root.isPreview
+    }
+
     tooltip: {
         if (!plugin) return "";
         if (!hasComp) return plugin.t("no_compositor_perm", "Compositor permission required");
@@ -31,9 +62,13 @@ BarFace {
             .replace("{comp}", svc && svc.compositorName ? svc.compositorName : "Wayland");
     }
 
-    onClicked: root.togglePopup("deck")
+    onClicked: {
+        if (!isPreview) tapBounceAnim.restart();
+        root.togglePopup("deck");
+    }
 
     onMiddleClicked: {
+        if (!isPreview) tapBounceAnim.restart();
         if (svc && focused && svc.richControlsAvailable) {
             svc.toggleFloating(focused);
         } else {
@@ -43,6 +78,7 @@ BarFace {
 
     onScrolled: function(delta) {
         if (!svc || !hasComp) return;
+        if (!isPreview) iconPopAnim.restart();
         if (delta > 0) svc.cycleWorkspace(-1);
         else if (delta < 0) svc.cycleWorkspace(1);
     }
@@ -51,6 +87,8 @@ BarFace {
     Loader {
         id: layoutLoader
         sourceComponent: root.isVertical ? verticalFace : horizontalFace
+        scale: root._tapBounce * (barHover.hovered ? 1.02 : 1.0)
+        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
     }
 
     Component {
@@ -67,6 +105,7 @@ BarFace {
 
                 PluginIcon {
                     anchors.centerIn: parent
+                    scale: root._iconPopScale
                     text: root.focusedIcon
                     font.pixelSize: root.s(14)
                     color: (root.plugin && root.plugin.theme) ? root.plugin.theme.mauve : "#cba6f7"
@@ -91,7 +130,11 @@ BarFace {
                 Layout.preferredHeight: root.s(18)
                 Layout.preferredWidth: countRow.implicitWidth + root.s(10)
                 radius: Layout.preferredHeight / 2
-                color: (root.plugin && root.plugin.theme) ? Qt.alpha(root.plugin.theme.surface1, 0.85) : "#45475a"
+                color: (root.plugin && root.plugin.theme)
+                    ? Qt.alpha(barHover.hovered ? root.plugin.theme.surface2 : root.plugin.theme.surface1, barHover.hovered ? 0.95 : 0.85)
+                    : "#45475a"
+
+                Behavior on color { ColorAnimation { duration: 160 } }
 
                 RowLayout {
                     id: countRow
@@ -145,6 +188,7 @@ BarFace {
 
                 PluginIcon {
                     anchors.centerIn: parent
+                    scale: root._iconPopScale
                     text: root.focusedIcon
                     font.pixelSize: root.s(14)
                     color: (root.plugin && root.plugin.theme) ? root.plugin.theme.mauve : "#cba6f7"
