@@ -105,12 +105,11 @@ Widget {
         _subscribed = false;
     }
 
-    PluginCard {
+    Rectangle {
         id: widgetCard
         anchors.fill: parent
-        baseColor: root.liquidGlass
-            ? (root.theme ? root.theme.surface0 : "#313244")
-            : (root.theme ? Qt.alpha(root.theme.surface0, root.elementOpacity) : "#313244")
+        radius: root.theme ? root.theme.borderRadius : 12
+        color: root.theme ? Qt.alpha(root.theme.surface0, root.elementOpacity) : "#313244"
         opacity: root.widgetIntro
         scale: 0.96 + 0.04 * root.widgetIntro
         transform: Translate { y: root.s(6) * (1.0 - root.widgetIntro) }
