@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.sdk
+import qs.reusables
 import "DeckUtil.js" as Util
 
 Widget {
@@ -14,6 +15,8 @@ Widget {
 
     readonly property var svc: (!previewMode && plugin && plugin.main && plugin.main.deckService) ? plugin.main.deckService : null
     readonly property var theme: plugin ? plugin.theme : null
+    readonly property real elementOpacity: (theme && theme.elementOpacity !== undefined) ? theme.elementOpacity : 1.0
+    readonly property bool liquidGlass: theme ? Boolean(theme.liquidGlass) : false
     readonly property bool isCompact: variant === "compact"
     function s(v) { return plugin ? plugin.s(v) : v; }
     function t(k, fb) { return plugin ? plugin.t(k, fb) : fb; }
@@ -102,10 +105,23 @@ Widget {
     }
 
     PluginCard {
+        id: widgetCard
         anchors.fill: parent
+        baseColor: root.liquidGlass
+            ? (root.theme ? root.theme.surface0 : "#313244")
+            : (root.theme ? Qt.alpha(root.theme.surface0, root.elementOpacity) : "#313244")
         opacity: root.widgetIntro
         scale: 0.96 + 0.04 * root.widgetIntro
         transform: Translate { y: root.s(6) * (1.0 - root.widgetIntro) }
+        readonly property Item glassBackdropItem: widgetBlur
+
+        WallpaperBlur {
+            id: widgetBlur
+            z: -2
+            anchors.fill: parent
+            radius: parent.radius
+            surfaceEnabled: root.visible && !root.previewMode
+        }
 
         // --- Compact Active Window HUD variant ---
         ColumnLayout {

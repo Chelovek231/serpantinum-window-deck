@@ -17,6 +17,7 @@ Rectangle {
     signal windowActivated(string id)
 
     readonly property var theme: plugin ? plugin.theme : null
+    readonly property real elementOpacity: (theme && theme.elementOpacity !== undefined) ? theme.elementOpacity : 1.0
     readonly property real pad: plugin ? plugin.s(6) : 6
     readonly property var rects: Util.computeMiniMapRects(
         windows,
@@ -26,7 +27,7 @@ Rectangle {
     )
 
     radius: theme ? theme.borderRadius : 10
-    color: theme ? theme.surface1 : "#313244"
+    color: theme ? Qt.alpha(theme.surface1, elementOpacity) : "#313244"
     clip: true
 
     // Subtle solid monitor grid lines
