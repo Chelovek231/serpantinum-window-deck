@@ -186,11 +186,14 @@ function normalizeHyprland(clients, monitors, baseWindows) {
 
     var focusedBaseId = "";
     var baseByKey = {};
+    var baseByAddr = {};
     var bases = Array.isArray(baseWindows) ? baseWindows : [];
     for (var b = 0; b < bases.length; b++) {
         var bw = bases[b];
         if (!bw) continue;
         if (bw.focused) focusedBaseId = String(bw.id || "");
+        var bAddr = _extractBackendId(bw.id, "hyprland");
+        if (bAddr && !baseByAddr[bAddr]) baseByAddr[bAddr] = bw;
         var k = String(bw.appId || "").toLowerCase() + "\u0000" + String(bw.title || "");
         if (!baseByKey[k]) baseByKey[k] = bw;
     }
@@ -210,8 +213,8 @@ function normalizeHyprland(clients, monitors, baseWindows) {
         var cls = String(c["class"] || c.initialClass || "");
         var title = String(c.title || c.initialTitle || cls || "Untitled");
         var key = cls.toLowerCase() + "\u0000" + title;
-        var matched = baseByKey[key] || null;
-        var addr = String(c.address || "");
+        var addr = String(c.address || "").toLowerCase();
+        var matched = (addr && baseByAddr[addr]) ? baseByAddr[addr] : (baseByKey[key] || null);
         out.push({
             id: addr || (matched ? String(matched.id) : ("hypr-" + i)),
             compositorId: matched ? matched.id : null,
@@ -307,9 +310,9 @@ function _extractBackendId(rawId, compName) {
     if (s.indexOf("hypr:") === 0) {
         var addr = s.slice(5);
         if (/^[0-9a-fA-F]+$/.test(addr)) addr = "0x" + addr;
-        return isValidHexAddr(addr) ? addr : "";
+        return isValidHexAddr(addr) ? addr.toLowerCase() : "";
     }
-    if (isValidHexAddr(s)) return s;
+    if (isValidHexAddr(s)) return s.toLowerCase();
     if (isPositiveInt(s)) return s;
     return "";
 }
@@ -324,7 +327,7 @@ function normalizeGeneric(baseWindows, compName) {
         var wsId = isFinite(wsIdx) && wsIdx >= 0 ? wsIdx + 1 : 0;
         var backendId = _extractBackendId(bw.id, compName);
         out.push({
-            id: String(bw.id !== undefined ? bw.id : ("win-" + i)),
+            id: backendId || String(bw.id !== undefined ? bw.id : ("win-" + i)),
             compositorId: bw.id,
             backendId: backendId,
             backend: String(compName || "generic").toLowerCase(),

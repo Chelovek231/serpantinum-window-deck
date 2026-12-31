@@ -33,6 +33,7 @@ Popup {
     property real killShakeX: 0.0
     property string _lastInspectedId: ""
     property bool _allowMapAnim: false
+    property bool _userSelected: false
     property var _exitCallback: null
 
     function _resetIntroStages() {
@@ -222,6 +223,12 @@ Popup {
                 if (allWindows[j].id === selectedId) return allWindows[j];
             }
         }
+        if (svc && svc.focusedWindow) {
+            let foc = svc.focusedWindow;
+            for (let k = 0; k < list.length; k++) {
+                if (list[k].id === foc.id) return list[k];
+            }
+        }
         if (list.length > 0) return list[0];
         return svc ? svc.focusedWindow : null;
     }
@@ -260,30 +267,59 @@ Popup {
         _lastInspectedId = newId;
     }
 
+    function _scrollToSelected() {
+        if (!root.shown || typeof winListView === "undefined" || !winListView) return;
+        let sel = root.selectedWindow;
+        if (!sel) return;
+        let list = root.filteredWindows;
+        let idx = list.findIndex(w => w.id === sel.id);
+        if (idx >= 0) {
+            Qt.callLater(function() {
+                if (root.shown && winListView && idx < winListView.count) {
+                    winListView.positionViewAtIndex(idx, ListView.Center);
+                }
+            });
+        }
+    }
+
+    function _selectFocusedWindow() {
+        let foc = svc ? svc.focusedWindow : null;
+        selectedId = (foc && foc.id) ? String(foc.id) : "";
+        _scrollToSelected();
+    }
+
+    function _handleOpened() {
+        exitAnim.stop();
+        _exitCallback = null;
+        _stopTransientAnims();
+        _allowMapAnim = false;
+        _userSelected = false;
+        workspaceFilter = 0;
+        mapAnimEnableTimer.restart();
+        armedKillId = "";
+        killResetTimer.stop();
+        _selectFocusedWindow();
+        _lastInspectedId = selectedWindow ? selectedWindow.id : "";
+        _resetIntroStages();
+        introAnim.restart();
+        Qt.callLater(function() {
+            if (root.shown && searchInput) searchInput.forceInputFocus();
+            root._scrollToSelected();
+        });
+    }
+
     onShownChanged: {
         _syncSubscription();
         if (shown) {
-            exitAnim.stop();
-            _exitCallback = null;
-            _stopTransientAnims();
-            _allowMapAnim = false;
-            mapAnimEnableTimer.restart();
-            armedKillId = "";
-            killResetTimer.stop();
-            if (svc && svc.focusedWindow) {
-                selectedId = svc.focusedWindow.id;
-            }
-            _lastInspectedId = selectedWindow ? selectedWindow.id : "";
-            _resetIntroStages();
-            introAnim.restart();
-            Qt.callLater(function() {
-                if (root.shown && searchInput) searchInput.forceInputFocus();
-            });
+            _handleOpened();
         } else {
             _stopTransientAnims();
             mapAnimEnableTimer.stop();
             _allowMapAnim = false;
+            _userSelected = false;
             _lastInspectedId = "";
+            selectedId = "";
+            workspaceFilter = 0;
             searchQuery = "";
             searchInput.text = "";
             armedKillId = "";
@@ -295,11 +331,7 @@ Popup {
     Component.onCompleted: {
         _syncSubscription();
         if (shown) {
-            _allowMapAnim = false;
-            mapAnimEnableTimer.restart();
-            _lastInspectedId = selectedWindow ? selectedWindow.id : "";
-            _resetIntroStages();
-            introAnim.restart();
+            _handleOpened();
         }
     }
     Component.onDestruction: {
@@ -312,6 +344,7 @@ Popup {
     }
 
     function selectById(id) {
+        _userSelected = true;
         selectedId = String(id || "");
         armedKillId = "";
         killResetTimer.stop();
@@ -363,6 +396,16 @@ Popup {
 
     Connections {
         target: root.svc
+        function onFocusedWindowChanged() {
+            if (root.shown && !root._userSelected && root.svc && root.svc.focusedWindow) {
+                let focId = String(root.svc.focusedWindow.id || "");
+                if (focId !== "" && root.selectedId !== focId) {
+                    root.selectedId = focId;
+                    root._lastInspectedId = focId;
+                    root._scrollToSelected();
+                }
+            }
+        }
         function onHasExecPermChanged() {
             if (root.svc && !root.svc.hasExecPerm && (root.sortBy === "memory" || root.sortBy === "cpu")) {
                 root.sortBy = "workspace";
