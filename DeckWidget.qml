@@ -20,6 +20,7 @@ Widget {
     readonly property bool isCompact: variant === "compact"
     function s(v) { return plugin ? plugin.s(v) : v; }
     function t(k, fb) { return plugin ? plugin.t(k, fb) : fb; }
+    function chipBg(c) { return Qt.alpha(c, liquidGlass ? 0.35 : elementOpacity); }
 
     property bool _subscribed: false
     property real widgetIntro: previewMode ? 1.0 : 0.0
@@ -293,11 +294,22 @@ Widget {
                             width: wLbl.implicitWidth + root.s(10)
                             radius: root.s(6)
                             scale: (!root.previewMode && wWsMouse.pressed) ? 0.92 : ((!root.previewMode && wWsHover.hovered) ? 1.07 : 1.0)
-                            color: isActive
-                                ? (root.theme ? root.theme.mauve : "#cba6f7")
-                                : (wWsHover.hovered
-                                    ? (root.theme ? root.theme.surface2 : "#45475a")
-                                    : (root.theme ? root.theme.surface1 : "#313244"))
+                            color: {
+                                if (isActive) return root.theme ? root.theme.mauve : "#cba6f7";
+                                if (wWsGlass.active) return "transparent";
+                                if (!root.theme) return "#313244";
+                                return root.chipBg(wWsHover.hovered ? root.theme.surface2 : root.theme.surface1);
+                            }
+
+                            GlassFill {
+                                id: wWsGlass
+                                z: -1
+                                anchors.fill: parent
+                                radius: parent.radius
+                                allowed: !wWsPill.isActive && !root.previewMode
+                                tintColor: root.theme ? (wWsHover.hovered ? root.theme.surface2 : root.theme.surface1) : "#313244"
+                                tintAmount: wWsHover.hovered ? 0.30 : 0.20
+                            }
 
                             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                             Behavior on color { ColorAnimation { duration: 150 } }
@@ -378,11 +390,26 @@ Widget {
                         Layout.preferredHeight: root.s(26)
                         radius: root.s(6)
                         scale: (!root.previewMode && rowMouse.pressed) ? 0.985 : ((!root.previewMode && rowHover.hovered) ? 1.01 : 1.0)
-                        color: modelData.focused
-                            ? (root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.24)) : "#313244")
-                            : (rowHover.hovered
-                                ? (root.theme ? root.theme.surface2 : "#45475a")
-                                : (root.theme ? root.theme.surface1 : "#313244"))
+                        color: {
+                            if (wRowGlass.active) return "transparent";
+                            if (!root.theme) return "#313244";
+                            if (modelData.focused) return root.chipBg(Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.24)));
+                            return root.chipBg(rowHover.hovered ? root.theme.surface2 : root.theme.surface1);
+                        }
+
+                        GlassFill {
+                            id: wRowGlass
+                            z: -1
+                            anchors.fill: parent
+                            radius: parent.radius
+                            allowed: !root.previewMode
+                            tintColor: {
+                                if (!root.theme) return "#313244";
+                                if (wRow.modelData.focused) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.32));
+                                return rowHover.hovered ? root.theme.surface2 : root.theme.surface1;
+                            }
+                            tintAmount: wRow.modelData.focused ? 0.32 : (rowHover.hovered ? 0.28 : 0.20)
+                        }
 
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                         Behavior on color { ColorAnimation { duration: 150 } }

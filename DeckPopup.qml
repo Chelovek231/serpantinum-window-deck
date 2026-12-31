@@ -17,6 +17,7 @@ Popup {
     function s(v) { return plugin ? plugin.s(v) : v; }
     function t(k, fb) { return plugin ? plugin.t(k, fb) : fb; }
     function surf(c) { return liquidGlass ? c : Qt.alpha(c, elementOpacity); }
+    function chipBg(c) { return Qt.alpha(c, liquidGlass ? 0.35 : elementOpacity); }
 
     property bool _subscribed: false
     property string searchQuery: ""
@@ -467,7 +468,7 @@ Popup {
     Rectangle {
         id: popupBg
         anchors.fill: parent
-        radius: root.theme ? root.theme.borderRadius : 12
+        radius: root.theme ? (root.theme.clampedBorderRadius !== undefined ? root.theme.clampedBorderRadius : root.theme.borderRadius) : 12
         color: root.theme ? Qt.alpha(root.theme.base, root.elementOpacity) : "#1e1e2e"
 
         WallpaperBlur {
@@ -534,7 +535,16 @@ Popup {
                 height: root.s(22)
                 width: countText.implicitWidth + root.s(14)
                 radius: height / 2
-                color: root.theme ? root.theme.surface1 : "#313244"
+                color: countPillGlass.active ? "transparent" : (root.theme ? root.chipBg(root.theme.surface1) : "#313244")
+
+                GlassFill {
+                    id: countPillGlass
+                    z: -1
+                    anchors.fill: parent
+                    radius: parent.radius
+                    tintColor: root.theme ? root.theme.surface1 : "#313244"
+                    tintAmount: 0.22
+                }
 
                 Behavior on width { enabled: root.shown; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
@@ -647,11 +657,22 @@ Popup {
                     width: allLabel.implicitWidth + root.s(18)
                     radius: root.theme ? root.theme.borderRadius : 8
                     scale: allMouse.pressed ? 0.94 : (allHover.hovered ? 1.04 : 1.0)
-                    color: root.workspaceFilter === 0
-                        ? (root.theme ? root.theme.mauve : "#cba6f7")
-                        : (allHover.hovered
-                            ? (root.theme ? root.theme.surface2 : "#45475a")
-                            : (root.theme ? root.theme.surface1 : "#313244"))
+                    color: {
+                        if (root.workspaceFilter === 0) return root.theme ? root.theme.mauve : "#cba6f7";
+                        if (allPillGlass.active) return "transparent";
+                        if (!root.theme) return "#313244";
+                        return root.chipBg(allHover.hovered ? root.theme.surface2 : root.theme.surface1);
+                    }
+
+                    GlassFill {
+                        id: allPillGlass
+                        z: -1
+                        anchors.fill: parent
+                        radius: parent.radius
+                        allowed: root.workspaceFilter !== 0
+                        tintColor: root.theme ? (allHover.hovered ? root.theme.surface2 : root.theme.surface1) : "#313244"
+                        tintAmount: allHover.hovered ? 0.32 : 0.22
+                    }
 
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -688,11 +709,22 @@ Popup {
                     width: floatLabel.implicitWidth + root.s(18)
                     radius: root.theme ? root.theme.borderRadius : 8
                     scale: floatMouse.pressed ? 0.94 : (floatHover.hovered ? 1.04 : 1.0)
-                    color: root.workspaceFilter === -2
-                        ? root.accentWarn
-                        : (floatHover.hovered
-                            ? (root.theme ? root.theme.surface2 : "#45475a")
-                            : (root.theme ? root.theme.surface1 : "#313244"))
+                    color: {
+                        if (root.workspaceFilter === -2) return root.accentWarn;
+                        if (floatPillGlass.active) return "transparent";
+                        if (!root.theme) return "#313244";
+                        return root.chipBg(floatHover.hovered ? root.theme.surface2 : root.theme.surface1);
+                    }
+
+                    GlassFill {
+                        id: floatPillGlass
+                        z: -1
+                        anchors.fill: parent
+                        radius: parent.radius
+                        allowed: root.workspaceFilter !== -2
+                        tintColor: root.theme ? (floatHover.hovered ? root.theme.surface2 : root.theme.surface1) : "#313244"
+                        tintAmount: floatHover.hovered ? 0.32 : 0.22
+                    }
 
                     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -737,9 +769,25 @@ Popup {
                         color: {
                             if (!root.theme) return activeFilter ? "#cba6f7" : "#313244";
                             if (activeFilter) return root.theme.mauve;
-                            if (wsHover.hovered) return root.theme.surface2;
-                            if (isCurrentWs) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.22));
-                            return root.theme.surface1;
+                            if (wsPillGlass.active) return "transparent";
+                            if (wsHover.hovered) return root.chipBg(root.theme.surface2);
+                            if (isCurrentWs) return root.chipBg(Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.22)));
+                            return root.chipBg(root.theme.surface1);
+                        }
+
+                        GlassFill {
+                            id: wsPillGlass
+                            z: -1
+                            anchors.fill: parent
+                            radius: parent.radius
+                            allowed: !wsPill.activeFilter
+                            tintColor: {
+                                if (!root.theme) return "#313244";
+                                if (wsHover.hovered) return root.theme.surface2;
+                                if (wsPill.isCurrentWs) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.28));
+                                return root.theme.surface1;
+                            }
+                            tintAmount: wsHover.hovered ? 0.32 : 0.22
                         }
 
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
@@ -827,11 +875,27 @@ Popup {
                         radius: root.theme ? root.theme.borderRadius : 8
                         scale: cardMouse.pressed ? 0.985 : (cardHover.hovered ? 1.008 : 1.0)
                         color: {
+                            if (winCardGlass.active) return "transparent";
                             if (!root.theme) return isSelected ? "#45475a" : "#313244";
-                            if (isSelected) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.26));
-                            if (isFocused) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.blue, cardHover.hovered ? 0.24 : 0.16));
-                            if (cardHover.hovered) return root.theme.surface2;
-                            return root.theme.surface1;
+                            if (isSelected) return root.chipBg(Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.26)));
+                            if (isFocused) return root.chipBg(Qt.tint(root.theme.surface1, Qt.alpha(root.theme.blue, cardHover.hovered ? 0.24 : 0.16)));
+                            if (cardHover.hovered) return root.chipBg(root.theme.surface2);
+                            return root.chipBg(root.theme.surface1);
+                        }
+
+                        GlassFill {
+                            id: winCardGlass
+                            z: -1
+                            anchors.fill: parent
+                            radius: parent.radius
+                            tintColor: {
+                                if (!root.theme) return "#313244";
+                                if (winCard.isSelected) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.34));
+                                if (winCard.isFocused) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.blue, cardHover.hovered ? 0.28 : 0.20));
+                                if (cardHover.hovered) return root.theme.surface2;
+                                return root.theme.surface1;
+                            }
+                            tintAmount: winCard.isSelected ? 0.34 : (cardHover.hovered ? 0.28 : 0.20)
                         }
 
                         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
@@ -1223,7 +1287,16 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? root.theme.surface1 : "#313244"
+                                color: geomCardGlass.active ? "transparent" : (root.theme ? root.chipBg(root.theme.surface1) : "#313244")
+
+                                GlassFill {
+                                    id: geomCardGlass
+                                    z: -1
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    tintColor: root.theme ? root.theme.surface1 : "#313244"
+                                    tintAmount: 0.22
+                                }
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1253,7 +1326,16 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? root.theme.surface1 : "#313244"
+                                color: wsCardGlass.active ? "transparent" : (root.theme ? root.chipBg(root.theme.surface1) : "#313244")
+
+                                GlassFill {
+                                    id: wsCardGlass
+                                    z: -1
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    tintColor: root.theme ? root.theme.surface1 : "#313244"
+                                    tintAmount: 0.22
+                                }
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1283,7 +1365,16 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? root.theme.surface1 : "#313244"
+                                color: memCardGlass.active ? "transparent" : (root.theme ? root.chipBg(root.theme.surface1) : "#313244")
+
+                                GlassFill {
+                                    id: memCardGlass
+                                    z: -1
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    tintColor: root.theme ? root.theme.surface1 : "#313244"
+                                    tintAmount: 0.22
+                                }
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1314,7 +1405,16 @@ Popup {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: root.s(38)
                                 radius: root.s(7)
-                                color: root.theme ? root.theme.surface1 : "#313244"
+                                color: procCardGlass.active ? "transparent" : (root.theme ? root.chipBg(root.theme.surface1) : "#313244")
+
+                                GlassFill {
+                                    id: procCardGlass
+                                    z: -1
+                                    anchors.fill: parent
+                                    radius: parent.radius
+                                    tintColor: root.theme ? root.theme.surface1 : "#313244"
+                                    tintAmount: 0.22
+                                }
 
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1518,11 +1618,26 @@ Popup {
                                         Layout.preferredHeight: root.s(24)
                                         radius: root.s(6)
                                         scale: (!isHere && mvMouse.pressed) ? 0.90 : ((!isHere && mvHover.hovered) ? 1.06 : 1.0)
-                                        color: isHere
-                                            ? (root.theme ? Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.30)) : "#443366")
-                                            : (mvHover.hovered
-                                                ? (root.theme ? root.theme.surface2 : "#585b70")
-                                                : (root.theme ? root.theme.surface1 : "#313244"))
+                                        color: {
+                                            if (mvBtnGlass.active) return "transparent";
+                                            if (isHere) return root.theme ? root.chipBg(Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.30))) : "#443366";
+                                            if (mvHover.hovered) return root.theme ? root.chipBg(root.theme.surface2) : "#585b70";
+                                            return root.theme ? root.chipBg(root.theme.surface1) : "#313244";
+                                        }
+
+                                        GlassFill {
+                                            id: mvBtnGlass
+                                            z: -1
+                                            anchors.fill: parent
+                                            radius: parent.radius
+                                            tintColor: {
+                                                if (!root.theme) return "#313244";
+                                                if (mvBtn.isHere) return Qt.tint(root.theme.surface1, Qt.alpha(root.theme.mauve, 0.36));
+                                                if (mvHover.hovered) return root.theme.surface2;
+                                                return root.theme.surface1;
+                                            }
+                                            tintAmount: mvBtn.isHere ? 0.34 : (mvHover.hovered ? 0.30 : 0.22)
+                                        }
 
                                         Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuint } }
                                         Behavior on color { ColorAnimation { duration: 150 } }

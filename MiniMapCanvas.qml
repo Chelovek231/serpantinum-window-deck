@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.sdk
+import qs.reusables
 import "DeckUtil.js" as Util
 
 Rectangle {
@@ -27,8 +28,17 @@ Rectangle {
     )
 
     radius: theme ? theme.borderRadius : 10
-    color: theme ? Qt.alpha(theme.surface1, elementOpacity) : "#313244"
+    color: mapGlass.active ? "transparent" : (theme ? Qt.alpha(theme.surface1, elementOpacity) : "#313244")
     clip: true
+
+    GlassFill {
+        id: mapGlass
+        z: -1
+        anchors.fill: parent
+        radius: parent.radius
+        tintColor: root.theme ? root.theme.surface1 : "#313244"
+        tintAmount: 0.22
+    }
 
     // Subtle solid monitor grid lines
     Rectangle {
